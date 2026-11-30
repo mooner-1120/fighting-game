@@ -89,13 +89,14 @@ export function makeUmbrella(mk: Mk): THREE.Group {
 }
 
 /** 찻잔 + 받침 (위가 +Y인 똑바로 선 모양) */
-export function makeTeacup(mk: Mk): THREE.Group {
+/** 찻잔. tea: 찻물 색, glow: 찻물이 빛나는 색 (푸틴 우라늄 차) */
+export function makeTeacup(mk: Mk, tea = 0x8a4b22, glow?: number): THREE.Group {
   const g = new THREE.Group();
   const china = mk(0xfdfbf6);
   mesh(g, new THREE.CylinderGeometry(0.11, 0.08, 0.02, 16), china, [0, -0.01, 0]);
   mesh(g, new THREE.CylinderGeometry(0.075, 0.05, 0.08, 16, 1, true), mk(0xfdfbf6, { side: THREE.DoubleSide }), [0, 0.04, 0]);
   mesh(g, new THREE.CylinderGeometry(0.05, 0.05, 0.005, 12), china, [0, 0.003, 0]);
-  mesh(g, new THREE.CylinderGeometry(0.068, 0.068, 0.006, 14), mk(0x8a4b22), [0, 0.066, 0]);
+  mesh(g, new THREE.CylinderGeometry(0.068, 0.068, 0.006, 14), glow === undefined ? mk(tea) : new THREE.MeshBasicMaterial({ color: glow }), [0, 0.066, 0]);
   mesh(g, new THREE.TorusGeometry(0.077, 0.006, 4, 18), mk(0x2f5bb7), [0, 0.07, 0], [Math.PI / 2, 0, 0]);
   mesh(g, new THREE.TorusGeometry(0.028, 0.008, 6, 10), china, [0.085, 0.045, 0]);
   return g;

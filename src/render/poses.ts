@@ -261,6 +261,14 @@ export function targetPose(s: GameState, f: Fighter, time: number): Required<Pos
         const alt = s.cine.v % 2 ? POSES.rapier : POSES.rapierB;
         return ph < 0.45 ? lerpPose(POSES.rapier_w, alt, smooth(ph / 0.25)) : lerpPose(alt, POSES.rapier_w, smooth((ph - 0.45) / 0.55));
       }
+      // 푸틴 우라늄 차: 본인은 느긋하게 홀짝이고, 상대는 받아 마신 뒤 목을 부여잡고 떤다
+      if (s.cine && s.cine.char === 'volkov') {
+        const t = s.cine.t / 60;
+        if (s.cine.owner === f.idx) return lerpPose(POSES.tea_w, POSES.tea, (Math.sin(t * 2.2) + 1) / 2);
+        if (t < 1.8) return lerpPose(POSES.stance, POSES.stance, 0);
+        if (t < 2.5) return lerpPose(POSES.stance, POSES.tea, smooth(Math.min(1, (t - 1.8) / 0.25)));
+        return lerpPose(POSES.hitHigh, POSES.thrown, 0.35 + 0.25 * Math.sin(t * 40));
+      }
       return s.cine && s.cine.owner === f.idx ? lerpPose(POSES.ult_w, POSES.ult_s, (Math.sin(time * 4) + 1) / 2) : lerpPose(POSES.hitHigh, POSES.thrown, 0.5);
     case 'win':
       return lerpPose(POSES.win, POSES.win, 0);

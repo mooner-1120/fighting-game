@@ -298,22 +298,77 @@ export class GameView {
     const dz = D.z / 1000;
     const g = this.ultFx;
     if (A.char === 'volkov') {
-      const ice = new THREE.Mesh(new THREE.CircleGeometry(1, 40), new THREE.MeshPhongMaterial({ color: 0xb3e5fc, shininess: 150, transparent: true, opacity: 0.85 }));
-      ice.rotation.x = -Math.PI / 2;
-      ice.position.set((ax + dx) / 2, 0.03, (az + dz) / 2);
-      ice.name = 'ice';
-      g.add(ice);
-      for (let i = 0; i < 18; i++) {
-        const c = new THREE.Mesh(new THREE.ConeGeometry(0.15 + Math.random() * 0.2, 1 + Math.random() * 1.5, 6), toon(0xe1f5fe, { transparent: true, opacity: 0.9 }));
-        const a = (i / 18) * Math.PI * 2;
-        c.position.set(dx + Math.sin(a) * 1.1, -1, dz + Math.cos(a) * 1.1);
-        c.name = 'crystal';
-        g.add(c);
+      // 우라늄 차 한 잔: 사모바르가 초록 찻물을 따르고, 찻잔이 상대 입으로 날아가 마시게 한 뒤 방사능 폭발
+      const len = Math.hypot(dx - ax, dz - az) || 1;
+      const ux = (dx - ax) / len;
+      const uz = (dz - az) / len;
+      const brass = toon(0xc9a03a);
+      const sam = new THREE.Group();
+      const body = new THREE.Mesh(new THREE.SphereGeometry(0.28, 20, 14), brass);
+      body.scale.set(1, 1.25, 1);
+      body.position.y = 0.95;
+      const base = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.22, 0.55, 16), brass);
+      base.position.y = 0.42;
+      const chimney = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.08, 0.3, 10), brass);
+      chimney.position.y = 1.4;
+      const spout = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.03, 0.25, 8), brass);
+      spout.rotation.z = Math.PI / 2;
+      spout.position.set(0.3, 0.8, 0);
+      const sign = new THREE.Mesh(new THREE.PlaneGeometry(0.3, 0.3), new THREE.MeshBasicMaterial({ map: textTexture('☢', { w: 128, h: 128, bg: '#ffd21f', fg: '#111111', font: 'bold 100px sans-serif' }), side: THREE.DoubleSide }));
+      sign.position.set(0, 0.95, 0.29);
+      sam.add(body, base, chimney, spout, sign);
+      // 푸틴 옆(상대 쪽 비스듬히)에 놓고 주둥이를 찻잔 쪽으로
+      // 카메라 반대편(두 사람 뒤쪽)에 둬서 가리지 않게
+      const cam = this.camera.position;
+      const side = (cam.x - (ax + dx) / 2) * uz - (cam.z - (az + dz) / 2) * ux > 0 ? -1 : 1;
+      const sx = ax + ux * 0.6 + uz * 0.7 * side;
+      const sz = az + uz * 0.6 - ux * 0.7 * side;
+      sam.scale.setScalar(0.7);
+      sam.position.set(sx, 0, sz);
+      sam.lookAt(sx - uz * side, 0, sz + ux * side);
+      sam.rotateY(-Math.PI / 2); // 주둥이(+X)가 찻잔 쪽
+      sam.updateMatrixWorld(true);
+      sam.name = 'samovar';
+      g.add(sam);
+      // 찻잔은 사모바르 주둥이 바로 아래에서 찻물을 받는다
+      const cupStart = new THREE.Vector3(sx - uz * 0.36 * side, 0.36, sz + ux * 0.36 * side);
+      const mouth = new THREE.Vector3(dx - ux * 0.22, 1.45, dz - uz * 0.22);
+      const cup = new THREE.Group();
+      const c = makeTeacup((col, extra = {}) => new THREE.MeshToonMaterial({ color: col, ...extra }), 0x8a4b22, 0x5dff3a);
+      c.scale.setScalar(1.4);
+      cup.add(c);
+      cup.position.copy(cupStart);
+      cup.rotation.y = Math.atan2(ux, uz);
+      cup.name = 'giftcup';
+      cup.userData = { from: cupStart, to: mouth };
+      g.add(cup);
+      const stream = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.018, 1, 6), new THREE.MeshBasicMaterial({ color: 0x5dff3a }));
+      stream.name = 'stream';
+      stream.userData = { top: sam.localToWorld(new THREE.Vector3(0.42, 0.8, 0)), bot: cupStart.clone().add(new THREE.Vector3(0, 0.1, 0)) };
+      g.add(stream);
+      const aura = new THREE.Mesh(new THREE.SphereGeometry(0.75, 20, 14), new THREE.MeshBasicMaterial({ color: 0x5dff3a, transparent: true, opacity: 0, depthWrite: false }));
+      aura.scale.set(1, 1.5, 1);
+      aura.position.set(dx, 1.0, dz);
+      aura.name = 'aura';
+      g.add(aura);
+      const light = new THREE.PointLight(0x5dff3a, 0, 6);
+      light.position.set(dx, 1.4, dz);
+      light.name = 'radlight';
+      g.add(light);
+      const symMat = new THREE.SpriteMaterial({ map: textTexture('☢', { w: 128, h: 128, bg: 'rgba(0,0,0,0)', fg: '#7dff4a', font: 'bold 110px sans-serif' }), transparent: true, depthWrite: false });
+      for (let i = 0; i < 8; i++) {
+        const sp = new THREE.Sprite(symMat);
+        const a = (i / 8) * Math.PI * 2;
+        sp.position.set(dx + Math.sin(a) * 0.6, 0.3 + (i % 4) * 0.4, dz + Math.cos(a) * 0.6);
+        sp.scale.setScalar(0.3);
+        sp.name = 'radsym';
+        sp.userData = { a, base: sp.position.y };
+        g.add(sp);
       }
-      const valve = new THREE.Mesh(new THREE.TorusGeometry(0.4, 0.07, 8, 20), toon(0xd32f2f));
-      valve.position.set(ax, 2.2, az);
-      valve.name = 'valve';
-      g.add(valve);
+      const boom = new THREE.Object3D();
+      boom.name = 'radboom';
+      boom.position.set(dx, 1.1, dz);
+      g.add(boom);
     } else if (A.char === 'rex') {
       const billTex = textTexture('$', { w: 128, h: 64, bg: '#2e7d32', fg: '#c8e6c9', font: 'bold 50px serif' });
       const mat = new THREE.MeshBasicMaterial({ map: billTex, side: THREE.DoubleSide });
@@ -545,14 +600,65 @@ export class GameView {
     }
     for (const o of this.ultFx.children) {
       switch (o.name) {
-        case 'ice':
-          o.scale.setScalar(Math.min(6, 0.5 + t * 3));
+        // ---- 푸틴 우라늄 차
+        case 'samovar':
+          o.scale.setScalar(0.7 * Math.max(0.001, Math.min(1, t / 0.35)) * (t > 3.4 ? Math.max(0.001, 1 - (t - 3.4) * 3) : 1));
           break;
-        case 'crystal':
-          o.position.y = Math.min(0.5, -1 + t * 1.2);
+        case 'stream': {
+          const { top, bot } = o.userData as { top: THREE.Vector3; bot: THREE.Vector3 };
+          o.visible = t > 0.45 && t < 1.1;
+          if (o.visible) {
+            o.position.copy(top).add(bot).multiplyScalar(0.5);
+            o.scale.y = top.distanceTo(bot);
+            o.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), top.clone().sub(bot).normalize());
+          }
           break;
-        case 'valve':
-          o.rotation.z += dt * 8;
+        }
+        case 'giftcup': {
+          const { from, to } = o.userData as { from: THREE.Vector3; to: THREE.Vector3 };
+          const k = smoothstep((t - 1.15) / 0.65);
+          o.position.lerpVectors(from, to, k);
+          o.position.y += Math.sin(k * Math.PI) * 0.35;
+          // 입에 닿으면 기울여 마신다
+          o.children[0].rotation.x = -smoothstep((t - 1.85) / 0.35) * 1.3;
+          o.scale.setScalar(t < 0.3 ? Math.max(0.001, t / 0.3) : t > 2.4 ? Math.max(0.001, 1 - (t - 2.4) * 5) : 1);
+          if (t > 0.5 && t < 1.2 && Math.random() < 0.3) this.burst(o.position.clone().add(new THREE.Vector3(0, 0.15, 0)), 0x9dff7a, 1, 0.6, -1.5);
+          break;
+        }
+        case 'aura': {
+          const k = smoothstep((t - 2.3) / 0.8);
+          const mat = (o as THREE.Mesh).material as THREE.MeshBasicMaterial;
+          mat.opacity = t > 3.6 ? 0 : k * (0.25 + 0.12 * Math.sin(t * 30));
+          o.scale.set(1 + k * 0.2 + 0.05 * Math.sin(t * 25), 1.5 + k * 0.3, 1 + k * 0.2);
+          break;
+        }
+        case 'radlight':
+          (o as THREE.PointLight).intensity = t > 3.6 ? Math.max(0, 30 - (t - 3.6) * 60) : smoothstep((t - 2.3) / 0.8) * (8 + 4 * Math.sin(t * 37));
+          break;
+        case 'radsym': {
+          const k = smoothstep((t - 2.5) / 0.4);
+          o.visible = k > 0 && t < 3.6;
+          const a = (o.userData.a as number) + t * 1.5;
+          const D = s.f[1 - c.owner];
+          o.position.set(D.x / 1000 + Math.sin(a) * 0.65, (o.userData.base as number) + (t - 2.5) * 0.5, D.z / 1000 + Math.cos(a) * 0.65);
+          o.scale.setScalar(0.3 * k);
+          break;
+        }
+        case 'radboom':
+          if (t >= 3.6 && !o.userData.done) {
+            o.userData.done = true;
+            const p = o.position.clone();
+            const m = new THREE.Mesh(new THREE.SphereGeometry(0.5, 16, 12), new THREE.MeshBasicMaterial({ color: 0x7dff4a, transparent: true }));
+            m.position.copy(p);
+            this.scene.add(m);
+            this.particles.push({ m, v: new THREE.Vector3(), life: 0.6, max: 0.6, grow: 6, gravity: 0 });
+            this.burst(p, 0x5dff3a, 40, 8);
+            this.burst(p, 0xeaffd0, 15, 5);
+            this.ringFx(p, 0x5dff3a, 10);
+            this.shake = 0.7;
+          } else if (t > 2.5 && t < 3.6 && Math.random() < 0.35) {
+            this.burst(o.position.clone().add(new THREE.Vector3((Math.random() - 0.5) * 0.6, (Math.random() - 0.3) * 1.2, (Math.random() - 0.5) * 0.6)), 0x7dff4a, 2, 1.5, -2);
+          }
           break;
         case 'bill':
           o.position.y -= dt * 3;
@@ -951,6 +1057,11 @@ export class GameView {
       const lift = this.ultLift(s, i);
       if (lift > 0) fm.root.position.y += lift;
       this.moveDust(s, i);
+      // 방사능 중독(푸틴 우라늄 차): 몸에서 초록 입자가 피어오른다
+      if (s.f[i].buffs.rad > 0 && !s.cine && Math.random() < dt * 10) {
+        const f = s.f[i];
+        this.burst(new THREE.Vector3(f.x / 1000 + (Math.random() - 0.5) * 0.5, 0.4 + Math.random() * 1.2, f.z / 1000 + (Math.random() - 0.5) * 0.5), 0x7dff4a, 2, 0.8, -2);
+      }
       // 김정은 배치기 착지 순간: 흙먼지 + 화면 흔들림
       if (fm instanceof KimModel) {
         const ut = fm.ultTime(s, s.f[i]) ?? -1;
@@ -1009,4 +1120,9 @@ export class GameView {
     if (!f) return null;
     return this.toScreen(f.headWorld.clone().add(new THREE.Vector3(0, 0.5, 0)));
   }
+}
+
+function smoothstep(x: number): number {
+  const k = Math.max(0, Math.min(1, x));
+  return k * k * (3 - 2 * k);
 }

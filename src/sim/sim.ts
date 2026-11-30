@@ -216,6 +216,10 @@ export function step(s: GameState, inputs: [number, number]): void {
     if (bf.briefing > 0) bf.briefing--;
     if (bf.hidden > 0) bf.hidden--;
     if (bf.backTurn > 0) bf.backTurn--;
+    if (bf.rad > 0) {
+      bf.rad--;
+      if (bf.rad % 5 === 0 && f.hp > 1) f.hp--;
+    }
     if (bf.cage > 0) bf.cage--;
     if (f.bufT > 0) f.bufT--;
   }

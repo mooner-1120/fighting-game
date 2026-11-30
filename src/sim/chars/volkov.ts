@@ -16,7 +16,7 @@ moves['41'] = {
   hits: [hit(22, 3, 62, 'm', 1100, -14, 0, { bounce: true, launch: 42, heavy: true })],
 };
 moves['ex'] = { id: 'ex', name: '웃통 벗기', total: 40, anim: 'flex', hits: [], cost: 1000, invuln: [1, 14] };
-moves['ult'] = ultMove('동토의 겨울');
+moves['ult'] = ultMove('우라늄 차 한 잔');
 
 export const volkov: CharDef = {
   id: 'volkov',
@@ -34,15 +34,15 @@ export const volkov: CharDef = {
   resName: '오라',
   resMax: 3,
   resInit: [0],
-  ultName: '동토의 겨울',
-  ultHeadline: '[긴급 속보] 러시아, 가스 밸브 전면 차단',
+  ultName: '우라늄 차 한 잔',
+  ultHeadline: '[긴급 속보] 크렘린, 우정의 차 한 잔 대접',
   ultTicker: [
-    '동토의 겨울 도래… 난방비 300% 폭등',
-    '푸틴 대통령, 웃통 벗고 직접 밸브 잠가',
-    "기상청 '체감온도 영하 80도, 외출 자제'",
-    '곰들도 동면 포기하고 출근',
+    '크렘린 다과회 초청장 발송… 참석자 전원 연락 두절',
+    "찻잔에서 은은한 초록빛… 크렘린 '특산 허브차일 뿐'",
+    '가이거 계수기 판매량 하루 만에 900% 급증',
+    "푸틴 대통령 '나는 홍차만 마신다'",
   ],
-  ultLine: '겨울이 온다. 내가 데려왔지.',
+  ultLine: '차 한 잔 하고 가게. 식기 전에.',
   winLine: '약한 자는 겨울을 넘기지 못한다.',
   loseLine: '이건… 연출된 패배다.',
   hooks: {
@@ -78,8 +78,8 @@ export const volkov: CharDef = {
       });
     },
     ultApply(s, _f, o) {
-      dealDamage(s, o, 350);
-      o.buffs.slow = 300;
+      dealDamage(s, o, 330);
+      o.buffs.rad = 300; // 5초간 방사능 중독: 체력 60 더 감소
     },
   },
   moveList: [
@@ -87,7 +87,7 @@ export const volkov: CharDef = {
     { cmd: '↓↘→ + RP', name: '얼음판 업어치기', desc: '앉은 상대도 잡는 커맨드 잡기 (LP·RP로 풀기)' },
     { cmd: '← + LP', name: '볼가 해머', desc: '내려찍기. 맞으면 바운드 → 콤보' },
     { cmd: 'LK+RK', name: '웃통 벗기 (EX)', desc: '7초간 아머 (경직 무시)' },
-    { cmd: 'LP+RP', name: '궁극기: 동토의 겨울', desc: '스테이지 빙결 + 대폭발 잡기, 상대 5초 이동속도 -50%' },
+    { cmd: 'LP+RP', name: '궁극기: 우라늄 차 한 잔', desc: '초록빛 차를 대접해 방사능 폭발. 33% 피해 + 5초간 방사능 중독 (체력 6% 추가 감소)' },
     { cmd: '고유', name: '오라', desc: '잡기 성공마다 1스택, 3스택이면 다음 잡기는 풀기 불가' },
     ...COMMON_LIST,
   ],

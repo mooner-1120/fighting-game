@@ -100,6 +100,7 @@ export class Hud {
       if (f.buffs.armor > 0) b.push('<span class="buff good">아머</span>');
       if (f.buffs.atkUp > 0) b.push('<span class="buff good">공격력 +15%</span>');
       if (f.buffs.tariff > 0) b.push(`<span class="buff bad">관세 25% (${Math.ceil(f.buffs.tariff / 60)})</span>`);
+      if (f.buffs.rad > 0) b.push(`<span class="buff bad">☢ 방사능 (${Math.ceil(f.buffs.rad / 60)})</span>`);
       if (f.buffs.slow > 0) b.push(`<span class="buff bad">이동 -50% (${Math.ceil(f.buffs.slow / 60)})</span>`);
       if (f.buffs.briefing > 0) b.push(`<span class="buff good">${f.char === 'xi' ? '감시망' : '브리핑'}</span>`);
       if (f.buffs.cage > 0) b.push(`<span class="buff bad">갇힘 (${Math.ceil(f.buffs.cage / 60)})</span>`);

@@ -198,6 +198,20 @@ export class StatueModel {
       this.ultUmbrella = true; // 확성기 대신 레이피어
     }
 
+    // 푸틴: 궁극기 「우라늄 차 한 잔」 — 확성기 대신 초록빛 찻잔을 들고 홀짝인다
+    if (def.id === 'volkov') {
+      const mk = (c: number, extra: THREE.MeshToonMaterialParameters = {}) => new THREE.MeshToonMaterial({ color: c, ...extra });
+      const a = new THREE.Group();
+      const cup = makeTeacup(mk, 0x8a4b22, 0x5dff3a);
+      cup.scale.setScalar(0.85);
+      a.add(cup);
+      a.position.copy(palm);
+      a.visible = false;
+      hand.add(a);
+      this.animProps.push({ obj: a, anims: ['ult'], untilProj: false, upright: true });
+      this.ultUmbrella = true;
+    }
+
     const sh = new THREE.Mesh(new THREE.CircleGeometry(0.45, 20), new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.35, depthWrite: false }));
     sh.rotation.x = -Math.PI / 2;
     sh.position.y = 0.01;
