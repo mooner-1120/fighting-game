@@ -1,0 +1,9 @@
+{
+  "name": "sleep-boundary",
+  "private": true,
+  "type": "commonjs",
+  "scripts": {
+    "test": "node tests/rules.test.js",
+    "start": "npx --yes http-server -p 8080 -c-1 ."
+  }
+}

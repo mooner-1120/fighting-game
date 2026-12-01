@@ -1,0 +1,249 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+<meta name="claude:viewport-fit-sides" content="cover" />
+<title>잠의 경계</title>
+<meta name="description" content="수면 클리닉 307호에서 깨어난 방이 진짜 현실인지 판별하는 1인칭 심리 공포 프로토타입" />
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Gowun+Batang:wght@400;700&family=Noto+Sans+KR:wght@400;500;700&display=swap" rel="stylesheet" />
+<style>
+/* VOICE occasion — 조용하고 서늘한 심리 공포
+   IDEA 병원 손목밴드·환자 기록지처럼 생긴 UI, 그 위로 번지는 꿈
+   PICTURE 화면 전체가 307호 (Three.js 1인칭)
+   COLOUR 밤의 먹색 바탕, 종이빛 글자, 병원 초록, 경고 빨강
+   TYPE Gowun Batang(대사·제목) + Noto Sans KR(UI)
+   LAYOUT 한 화면 게임: 위 상태줄, 가운데 조준점, 아래 대사·힌트 */
+:root{color-scheme:dark;--bg:#0a0c0f;--ink:#ece6d8;--dim:#a8a397;--green:#7fb8a4;--red:#e0574a;--paper:#f3efe4;--paperInk:#1e2422;--panel:rgba(12,15,18,.92);--line:rgba(236,230,216,.18)}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--ink);font:15px/1.6 "Noto Sans KR",system-ui,sans-serif;overflow:hidden;user-select:none;-webkit-user-select:none}
+body:not(.freeCursor) #view{cursor:none}
+#view,#fx{position:fixed;inset:0;width:100%;height:100%;display:block}
+#fx{pointer-events:none}
+#fade{position:fixed;inset:0;background:#000;opacity:1;pointer-events:none;z-index:5}
+#flash{position:fixed;inset:0;background:#fff;opacity:0;pointer-events:none;z-index:6}
+#flash.go{animation:flash .45s ease-out}
+@keyframes flash{0%{opacity:.85}100%{opacity:0}}
+button{font:inherit;color:inherit;cursor:pointer}
+.serif{font-family:"Gowun Batang",serif}
+
+/* HUD */
+#hud{position:fixed;inset:0;pointer-events:none;z-index:4}
+.bar{position:absolute;top:calc(14px + env(safe-area-inset-top,0px));left:max(16px,env(safe-area-inset-left,0px));right:max(16px,env(safe-area-inset-right,0px));display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.tag{background:rgba(10,12,15,.6);border:1px solid var(--line);border-radius:999px;padding:4px 12px;font-size:13px;white-space:nowrap}
+#phase{font-family:"Gowun Batang",serif;font-size:15px;font-weight:700}
+.sp{flex:1}
+#timer{font-variant-numeric:tabular-nums;font-size:22px;font-weight:700;padding:2px 14px}
+#timer.low{color:var(--red);border-color:var(--red)}
+.meter{display:flex;align-items:center;gap:8px;font-size:13px}
+.meter i{display:block;width:96px;height:6px;border-radius:3px;background:rgba(255,255,255,.12);overflow:hidden;position:relative}
+.meter i::after{content:"";position:absolute;inset:0;transform-origin:left;transform:scaleX(var(--v,0));background:var(--c,var(--red));transition:transform .4s}
+#aware{--c:var(--green)}
+#cross{position:absolute;left:50%;top:50%;width:6px;height:6px;margin:-3px 0 0 -3px;border-radius:50%;background:rgba(255,255,255,.75);box-shadow:0 0 0 1px rgba(0,0,0,.4)}
+#hoverLabel{position:absolute;transform:translateX(-50%);font-size:13px;background:rgba(10,12,15,.7);padding:2px 10px;border-radius:4px;white-space:nowrap}
+#hint{position:absolute;left:50%;bottom:calc(14px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);font-size:13px;color:var(--dim);text-align:center;width:min(92vw,900px);text-shadow:0 1px 2px #000}
+#caption{position:absolute;left:50%;bottom:calc(64px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);font-family:"Gowun Batang",serif;font-size:clamp(17px,2.2vw,22px);text-align:center;width:min(92vw,760px);text-shadow:0 1px 3px #000,0 0 18px #000;opacity:0;transition:opacity .4s}
+#caption.on{opacity:1}
+#interact{position:absolute;left:50%;top:calc(50% + 34px);transform:translateX(-50%);font-size:14px;background:rgba(10,12,15,.75);border:1px solid var(--line);padding:6px 14px;border-radius:6px;white-space:nowrap}
+#marks{position:absolute;right:max(16px,env(safe-area-inset-right,0px));top:calc(56px + env(safe-area-inset-top,0px));max-width:280px;font-size:13px;color:#ffb3aa;background:rgba(10,12,15,.6);padding:6px 10px;border-radius:6px;border-left:3px solid var(--red)}
+#lockHint{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:4;background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:12px 20px;font-size:14px}
+
+/* 대화 */
+#dlg{position:fixed;left:50%;bottom:calc(28px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);width:min(calc(100vw - 32px),760px);background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:18px 22px 14px;z-index:8;cursor:pointer}
+#dlgWho{font-size:13px;color:var(--green);font-weight:700;margin-bottom:4px}
+#dlgText{font-family:"Gowun Batang",serif;font-size:clamp(17px,2vw,20px);line-height:1.7;min-height:3.4em}
+#dlg.narr #dlgText{color:#d9d3c4;font-style:normal}
+.more{text-align:right;font-size:12px;color:var(--dim)}
+#sub{position:fixed;left:50%;bottom:calc(90px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);text-align:center;z-index:7;width:min(92vw,760px);pointer-events:none;text-shadow:0 1px 3px #000,0 0 12px #000}
+#subWho{font-size:13px;color:var(--green)}
+#subText{font-family:"Gowun Batang",serif;font-size:clamp(18px,2.2vw,22px)}
+
+/* 모달 */
+.modal{position:fixed;inset:0;display:grid;place-items:center;z-index:9;background:rgba(0,0,0,.45);padding:16px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:22px 24px;width:min(100%,520px);max-height:calc(100vh - 32px);overflow:auto}
+.card h2{font-family:"Gowun Batang",serif;font-size:26px;margin:0 0 8px;line-height:1.2}
+.card p{margin:6px 0}
+.btns{display:flex;flex-wrap:wrap;gap:8px;margin-top:16px}
+.btns button,.btn{background:rgba(255,255,255,.06);border:1px solid var(--line);border-radius:8px;padding:10px 16px;min-height:44px}
+.btns button:hover,.btn:hover{background:rgba(255,255,255,.12)}
+button.primary{background:var(--green);color:#0c1712;border-color:var(--green);font-weight:700}
+button.primary:hover{background:#94cbb8}
+button.danger{background:#5a1d18;border-color:var(--red);color:#ffd9d4;font-weight:700}
+button:focus-visible{outline:2px solid var(--paper);outline-offset:2px}
+.changes{list-style:none;padding:0;margin:10px 0}
+.changes li{padding:6px 0;border-bottom:1px solid var(--line);font-size:14px}
+.changes b{display:inline-block;min-width:44px;font-size:12px;border-radius:4px;padding:1px 6px;margin-right:6px;text-align:center}
+.changes .ok b{background:var(--green);color:#0c1712}
+.changes .miss b{background:#5a1d18;color:#ffd9d4}
+.dim{color:var(--dim);font-size:14px}
+.warn{color:#ffb3aa;font-size:14px}
+blockquote{margin:14px 0;padding:12px 16px;background:var(--paper);color:var(--paperInk);border-radius:6px;font-family:"Gowun Batang",serif;font-size:17px;line-height:1.6}
+#reveal .card{width:min(100%,560px)}
+
+/* 기억 노트 */
+#note .card{width:min(100%,980px);background:var(--paper);color:var(--paperInk)}
+#note h2{color:var(--paperInk)}
+#noteImgs{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px;margin-top:10px}
+#noteImgs figure{margin:0;background:#fff;padding:8px 8px 4px;box-shadow:0 1px 3px rgba(0,0,0,.25);transform:rotate(-.6deg)}
+#noteImgs figure:nth-child(2n){transform:rotate(.8deg)}
+#noteImgs img{display:block;width:100%;aspect-ratio:16/9;object-fit:cover}
+#noteImgs figure.empty{display:grid;place-items:center;aspect-ratio:16/10;color:#8b877c;font-family:"Gowun Batang",serif;background:repeating-linear-gradient(45deg,#f6f3ea 0 8px,#efebe0 8px 16px)}
+#noteImgs figcaption{font-size:12px;color:#6e6a60;text-align:right}
+#note .btns button{color:var(--paperInk);border-color:rgba(0,0,0,.2)}
+
+/* 상상 퀴즈 */
+#quizOpts{display:flex;gap:10px;flex-wrap:wrap;margin-top:14px}
+#quizOpts button{flex:1 1 140px;min-height:52px;background:rgba(255,255,255,.06);border:1px solid var(--line);border-radius:8px;padding:10px}
+#quizOpts button.swatch{border:2px solid rgba(255,255,255,.35);min-height:72px}
+#quizOpts button:hover{outline:2px solid var(--paper)}
+
+/* 최종 판별 */
+#finalBar{position:fixed;left:50%;bottom:calc(44px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);display:flex;gap:8px;align-items:center;z-index:7;background:var(--panel);border:1px solid var(--line);padding:8px;border-radius:10px;flex-wrap:wrap;justify-content:center}
+#finalRooms{display:flex;gap:6px}
+#finalRooms button{width:44px;height:44px;border-radius:8px;background:rgba(255,255,255,.06);border:1px solid var(--line);font-weight:700}
+#finalRooms button.on{background:var(--paper);color:var(--paperInk)}
+
+/* 타이틀 */
+#title{position:fixed;inset:0;z-index:10;display:grid;align-items:end;background:linear-gradient(180deg,rgba(10,12,15,.15) 0%,rgba(10,12,15,.55) 45%,rgba(10,12,15,.96) 100%);padding:max(5vh,24px) max(6vw,16px) max(6vh,24px)}
+#title .wrap{max-width:1100px;width:100%;margin:0 auto;display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:40px;align-items:end}
+#title h1{font-family:"Gowun Batang",serif;font-size:clamp(56px,9vw,112px);line-height:1.02;letter-spacing:-.02em;margin:0;font-weight:700}
+#title .tagline{font-family:"Gowun Batang",serif;font-size:clamp(18px,2.2vw,24px);margin:14px 0 0;color:#d9d3c4}
+.band{display:inline-flex;align-items:center;gap:12px;background:var(--paper);color:var(--paperInk);border-radius:999px;padding:6px 16px 6px 8px;font-size:13px;margin-bottom:18px}
+.band b{background:var(--green);color:#0c1712;border-radius:999px;padding:2px 10px}
+.side{display:grid;gap:14px}
+.keys{display:grid;grid-template-columns:auto 1fr;gap:4px 14px;font-size:14px;color:#d9d3c4;margin:0}
+.keys dt{font-weight:700;color:var(--ink);white-space:nowrap}
+.keys dd{margin:0}
+.opt{display:flex;gap:8px;align-items:center;flex-wrap:wrap;font-size:14px}
+.opt button{border:1px solid var(--line);background:rgba(255,255,255,.05);border-radius:999px;padding:6px 14px;min-height:36px}
+.opt button[aria-pressed=true]{background:var(--paper);color:var(--paperInk)}
+#start{font-size:18px;padding:14px 28px;min-height:54px;border-radius:10px;width:100%}
+#start:disabled{opacity:.5;cursor:wait}
+.small{font-size:12px;color:var(--dim)}
+
+/* 엔딩 */
+#ending{position:fixed;inset:0;z-index:11;display:grid;place-items:center;padding:24px max(6vw,16px);overflow:auto}
+#ending .in{max-width:640px}
+#ending h2{font-family:"Gowun Batang",serif;font-size:clamp(48px,8vw,88px);margin:0 0 18px;line-height:1}
+#endLines p{font-family:"Gowun Batang",serif;font-size:clamp(17px,2vw,21px);line-height:1.8;margin:0 0 10px;opacity:0;animation:rise 1.2s forwards}
+#endLines p:nth-child(2){animation-delay:1.4s}#endLines p:nth-child(3){animation-delay:2.8s}#endLines p:nth-child(4){animation-delay:4.2s}#endLines p:nth-child(5){animation-delay:5.6s}
+#endLines .note{font-family:"Noto Sans KR",sans-serif;font-size:14px;color:var(--dim)}
+@keyframes rise{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+#endStats{font-size:13px;color:var(--dim);margin:24px 0 16px}
+.end-awake{color:#1d2320}
+.end-awake #endStats,.end-awake #endLines .note{color:#5d625c}
+.end-erosion h2{color:#ff8a7c}
+@media (prefers-reduced-motion:reduce){#endLines p{animation:none;opacity:1}#flash.go{animation:none}}
+@media (max-width:760px){#title .wrap{grid-template-columns:minmax(0,1fr);gap:18px}.meter i{width:60px}#marks{display:none}}
+@media (pointer:coarse){.pcOnly{display:block}}
+.pcOnly{display:none;color:#ffb3aa;font-size:13px}
+</style>
+</head>
+<body class="freeCursor">
+<canvas id="view"></canvas>
+<canvas id="fx"></canvas>
+
+<div id="hud" hidden>
+  <div class="bar">
+    <span class="tag" id="phase"></span>
+    <span class="tag" id="frag"></span>
+    <span class="sp"></span>
+    <span class="tag meter" id="awareWrap" hidden>자각 <i id="aware"></i></span>
+    <span class="tag meter" id="erosionWrap">침식 <i id="erosion"></i></span>
+    <span class="tag" id="photos" hidden></span>
+    <span class="tag" id="checks" hidden></span>
+    <span class="tag" id="timer" hidden></span>
+  </div>
+  <div id="cross" hidden></div>
+  <div id="hoverLabel" hidden></div>
+  <div id="interact" hidden></div>
+  <div id="marks" hidden></div>
+  <div id="caption"></div>
+  <div id="hint"></div>
+</div>
+<button id="lockHint" hidden>클릭해서 계속 (마우스로 시점 이동)</button>
+<div id="sub" hidden><div id="subWho"></div><div id="subText"></div></div>
+
+<div id="dlg" hidden>
+  <div id="dlgWho"></div>
+  <div id="dlgText"></div>
+  <div class="more">클릭 · Space ▸</div>
+</div>
+
+<div id="choice" class="modal" hidden><div class="card" role="dialog" aria-labelledby="choiceTitle">
+  <h2 id="choiceTitle"></h2><p id="choiceBody" class="dim"></p><div class="btns" id="choiceBtns"></div>
+</div></div>
+
+<div id="reveal" class="modal" hidden><div class="card" role="dialog" aria-labelledby="revealTitle">
+  <h2 id="revealTitle"></h2><div id="revealBody"></div><div class="btns"><button id="revealBtn" class="primary">계속</button></div>
+</div></div>
+
+<div id="note" class="modal" hidden><div class="card" role="dialog" aria-labelledby="noteTitle">
+  <h2 id="noteTitle" class="serif">기억 노트</h2>
+  <div id="noteImgs"></div>
+  <div class="btns"><button id="noteClose">닫기 (Tab)</button></div>
+</div></div>
+
+<div id="quiz" class="modal" hidden><div class="card" role="dialog" aria-labelledby="quizQ">
+  <p class="dim">문 너머를 307호라고 믿는다. 기억이 정확해야 한다.</p>
+  <h2 id="quizQ"></h2>
+  <div id="quizOpts"></div>
+  <div class="btns"><button id="quizCancel">그만둔다</button></div>
+</div></div>
+
+<div id="finalBar" hidden>
+  <span class="small">방</span>
+  <div id="finalRooms"></div>
+  <button id="finalPick" class="btn primary">이 방이다 (Enter)</button>
+</div>
+
+<div id="ending" hidden><div class="in">
+  <h2 id="endTitle"></h2>
+  <div id="endLines"></div>
+  <div id="endStats"></div>
+  <button id="restart" class="btn">처음부터</button>
+</div></div>
+
+<div id="title">
+  <div class="wrap">
+    <div>
+      <div class="band"><b>307</b> 세레니티 수면의학연구소 · 입원 환자 한서윤</div>
+      <h1>잠의 경계</h1>
+      <p class="tagline">눈을 떴다. 그런데 정말 깨어난 걸까?</p>
+    </div>
+    <div class="side">
+      <dl class="keys">
+        <dt>WASD · 마우스</dt><dd>걷기 · 둘러보기</dd>
+        <dt>C · Tab</dt><dd>사진 찍기(밤마다 3장) · 기억 노트</dd>
+        <dt>F R T N</dt><dd>현실 점검: 손가락 · 글자 · 시계 · 숨</dd>
+        <dt>클릭 · Enter</dt><dd>달라진 곳 표시 · 현실/꿈 판정</dd>
+        <dt>E</dt><dd>잠들기 · 문 열기</dd>
+      </dl>
+      <div class="opt">사진 장수
+        <button data-photos="3" aria-pressed="true">3장 (기본)</button>
+        <button data-photos="5" aria-pressed="false">5장 (쉬움)</button>
+      </div>
+      <button id="start" class="primary" disabled>입원하기</button>
+      <p class="small">프로토타입: 입원 3일 + 최종 판별 · 엔딩 3종 · 약 25~40분 · 헤드폰 권장</p>
+      <p class="pcOnly">키보드와 마우스가 필요한 PC용 게임입니다.</p>
+    </div>
+  </div>
+</div>
+
+<div id="fade"></div>
+<div id="flash"></div>
+
+<script src="https://cdn.jsdelivr.net/npm/three@0.149.0/build/three.min.js"></script>
+<script src="js/rules.js"></script>
+<script src="js/textures.js"></script>
+<script src="js/room.js"></script>
+<script src="js/corridor.js"></script>
+<script src="js/audio.js"></script>
+<script src="js/story.js"></script>
+<script src="js/game.js"></script>
+</body>
+</html>
