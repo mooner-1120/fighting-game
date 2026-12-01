@@ -120,6 +120,7 @@
     rumble: () => { if (!ctx) return; burst(90, 0.7, 0.8, 2.4, 'lowpass'); tone(38, 0.4, 2.4, 'sine'); },
     breath: (held) => { burst(900, 0.8, held ? 0.04 : 0.12, 0.9); if (!held) setTimeout(() => burst(700, 0.8, 0.1, 1.0), 1100); },
     check: () => burst(1500, 1, 0.08, 0.25),
+    scare: () => { burst(1400, 0.6, 0.9, 0.5); [880, 932, 1245].forEach((f) => tone(f, 0.12, 0.6, 'sawtooth')); tone(55, 0.5, 0.8, 'square'); },
     caught: () => { burst(300, 0.3, 1, 1.6); tone(41, 0.6, 1.6, 'square'); },
     door: () => { burst(250, 1, 0.3, 0.5, 'lowpass'); tone(180, 0.06, 0.6, 'triangle'); },
     voice: () => { tone(300 + Math.random() * 80, 0.02, 0.15, 'triangle'); },

@@ -184,6 +184,23 @@
       });
     },
 
+    // 갑툭튀용 얼굴
+    scaryFace: () => make('scary', 256, 340, (g, w, h) => {
+      g.fillStyle = '#0b0a0a'; g.fillRect(0, 0, w, h);
+      const fg = g.createRadialGradient(128, 150, 10, 128, 175, 150);
+      fg.addColorStop(0, '#ece6da'); fg.addColorStop(0.65, '#b3a896'); fg.addColorStop(1, '#1e1b18');
+      g.fillStyle = fg; g.beginPath(); g.ellipse(128, 175, 92, 145, 0, 0, 7); g.fill();
+      g.fillStyle = '#050505'; g.beginPath(); g.moveTo(14, 0); g.lineTo(242, 0); g.lineTo(236, 170);
+      g.quadraticCurveTo(206, 62, 128, 52); g.quadraticCurveTo(50, 62, 20, 170); g.fill();
+      g.fillStyle = '#000';
+      for (const x of [86, 170]) { g.beginPath(); g.ellipse(x, 158, 25, 33, x < 128 ? 0.15 : -0.15, 0, 7); g.fill(); }
+      g.fillStyle = '#fff'; g.beginPath(); g.arc(90, 162, 2.5, 0, 7); g.arc(166, 162, 2.5, 0, 7); g.fill();
+      g.fillStyle = '#000'; g.beginPath(); g.ellipse(128, 262, 30, 56, 0, 0, 7); g.fill();
+      g.fillStyle = '#d6cdbb'; for (let i = 0; i < 5; i++) g.fillRect(107 + i * 9, 210, 5, 10);
+      g.strokeStyle = 'rgba(0,0,0,.35)'; g.lineWidth = 2;
+      for (let i = 0; i < 14; i++) { g.beginPath(); const x = 60 + Math.random() * 136; g.moveTo(x, 200 + Math.random() * 40); g.lineTo(x + (Math.random() - 0.5) * 30, 300 + Math.random() * 40); g.stroke(); }
+    }),
+
     footprints: () => make('foot', 256, 512, (g, w, h) => {
       g.clearRect(0, 0, w, h);
       g.fillStyle = 'rgba(30,45,55,.55)';

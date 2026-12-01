@@ -39,7 +39,7 @@
       seed, r: R.rng(seed), phase: 'title', modal: null, night: 0, layerIdx: 0,
       baselines: [], photos: [[], [], []], photoMax, erosion: 0, fragments: [], penalty: 0,
       marks: new Map(), cur: null, nm: null, check: null, caption: null, timeLeft: 0,
-      seen: {}, steps: true, hoverObj: null, final: null, anim: null, wrongJudges: 0,
+      seen: {}, scareOn: true, scareLog: {}, steps: true, hoverObj: null, final: null, anim: null, wrongJudges: 0,
     };
   }
 
@@ -92,7 +92,7 @@
   window.addEventListener('blur', () => keys.clear());
 
   function onKey(code) {
-    if (!G) return;
+    if (!G || SC) return;
     if (G.modal === 'dlg') { if (code === 'Space' || code === 'Enter' || code === 'KeyE') advanceDlg(); return; }
     if (G.modal === 'note') { if (code === 'Tab' || code === 'KeyQ' || code === 'Escape') closeNote(); return; }
     if (G.modal === 'reveal') { if (code === 'Space' || code === 'Enter') $('revealBtn').click(); return; }
@@ -142,6 +142,7 @@
 
   // ── 방 ─────────────────────────
   function loadRoom(state, mode, time) {
+    if (SC) { if (SC.m) scene.remove(SC.m); SC = null; P.roll = 0; }
     if (room) { scene.remove(room.group); SB.Room.dispose(room); }
     if (corridor) scene.remove(corridor.group);
     room = SB.Room.build(state, { mode, time });
@@ -322,6 +323,17 @@
       box.appendChild(d);
     }
     $('note').hidden = false;
+    // 갑툭튀: 침식이 높으면 사진 속에 그것이 찍혀 있다
+    if (G.phase === 'judge' && G.scareOn && G.erosion >= 35 && G.scareLog.note !== G.night && G.r() < 0.5) {
+      const figs = [...box.querySelectorAll('figure:not(.empty)')];
+      if (figs.length) {
+        G.scareLog.note = G.night;
+        const gh = document.createElement('div'); gh.className = 'ghost'; gh.innerHTML = GHOST_SVG;
+        G.r.pick(figs).appendChild(gh);
+        setTimeout(() => { A.scare(); gh.classList.add('lunge'); }, 650);
+        setTimeout(() => gh.remove(), 1100);
+      }
+    }
   }
   function closeNote() { $('note').hidden = true; G.modal = null; updateLockHint(); }
   $('noteClose').addEventListener('click', closeNote);
@@ -500,6 +512,7 @@
     G.phase = 'trans'; G.check = null;
     A.setWhisper(false); A.setHeart(0); A.caught();
     $('interact').hidden = true;
+    if (G.scareOn) { G.flashFace = true; A.scare(); await wait(380); G.flashFace = false; }
     await fade('#000', 1, 160);
     addErosion(20);
     setCaption(`강제 각성 — 침식 +20. 같은 밤을 처음부터 다시 꾼다.`, 3200);
@@ -610,6 +623,7 @@
     else state = R.clone(G.baselines[n]);
     R.applyTraces(state, G.erosion);
     G.cur = { spec, state, changes, isDream: !!spec.dream, checksLeft: 2, altered: null };
+    armScares();
     if (spec.photo) alterPhoto();
     loadRoom(state, 'morning');
     G.steps = spec.dream ? !!spec.steps : true;
@@ -857,7 +871,8 @@
         if (!G.modal) goSleep(true);
       }
     } else if (ph === 'judge' || ph === 'final') {
-      if (!G.modal && !G.check) move(dt, 1.9);
+      if (!G.modal && !G.check && !SC) move(dt, 1.9);
+      if (ph === 'judge') updateScares(dt);
     } else if (ph === 'nightmare') updateNightmare(dt);
     else if (ph === 'wake') {
       const a = G.anim; a.t += dt;
@@ -908,6 +923,10 @@
       g.fillStyle = `rgba(90,0,0,${G.fake.red * 0.45})`; g.fillRect(0, 0, W, H);
     }
     if (G.check) drawCheck(g, W, H, G.check);
+    if (G.flashFace) {
+      const im = SB.Tex.scaryFace().image, h = H * 1.2, w = (h * im.width) / im.height;
+      g.drawImage(im, (W - w) / 2 + (Math.random() - 0.5) * 24 * DPR, (H - h) / 2 + (Math.random() - 0.5) * 24 * DPR, w, h);
+    }
   }
 
   function rr(g, x, y, w, h, r) { g.beginPath(); g.moveTo(x + r, y); g.arcTo(x + w, y, x + w, y + h, r); g.arcTo(x + w, y + h, x, y + h, r); g.arcTo(x, y + h, x, y, r); g.arcTo(x, y, x + w, y, r); g.closePath(); }
@@ -983,14 +1002,104 @@
     g.restore();
   }
 
+  // ── 갑툭튀 (꿈 속에서만) ─────────────────────────
+  // 인물화: 꿈의 방에서 인물화를 오래 쳐다보면 얼굴이 튀어나와 눈앞에 왔다가 들어간다
+  // 침대: 침대에서 등을 돌리고 있다가 돌아보면 그것이 앉아 있다가 사라진다
+  // 그 밖에: 악몽에서 잡힐 때 얼굴 번쩍임, 침식이 높을 때 기억 노트 사진 속 그림자
+  let SC = null;
+  const GHOST_SVG = '<svg viewBox="0 0 40 60" aria-hidden="true"><ellipse cx="20" cy="14" rx="7" ry="9" fill="#050505"/><path d="M7 60 Q9 26 20 23 Q31 26 33 60Z" fill="#050505"/><circle cx="17" cy="13" r="1" fill="#fff"/><circle cx="23" cy="13" r="1" fill="#fff"/></svg>';
+  const tmpV = new THREE.Vector3();
+  const FRAME_Q = new THREE.Quaternion().setFromEuler(new THREE.Euler(0, -Math.PI / 2, 0));
+  function armScares() {
+    const c = G.cur;
+    c.scare = { look: 0, away: 0, portrait: false, bed: false, fig: null };
+    if (!G.scareOn || !c.isDream) return;
+    if (G.scareLog.portrait !== G.night && G.r() < 0.7) c.scare.portrait = true;
+    else if (G.scareLog.bed !== G.night && G.night >= 1 && G.r() < 0.6) c.scare.bed = true;
+  }
+  function inView(pos) { tmpV.copy(pos).project(camera); return Math.abs(tmpV.x) < 0.95 && Math.abs(tmpV.y) < 0.95 && tmpV.z < 1; }
+  function updateScares(dt) {
+    if (SC) return runScare(dt);
+    const c = G.cur;
+    if (!c || !c.scare || G.modal || !room) return;
+    const s = c.scare;
+    if (s.portrait && room.objects.frame2) {
+      if (G.hoverObj === 'frame2') s.look += dt; else s.look = Math.max(0, s.look - dt * 2);
+      if (s.look > 1.4) { s.portrait = false; G.scareLog.portrait = G.night; startPortrait(); }
+    }
+    if (s.bed) {
+      const hw = 2.5 * c.state.scale, pos = new THREE.Vector3(-hw + 0.8, 1.1, -1.4);
+      const vis = inView(pos);
+      if (!s.fig) {
+        if (vis) s.away = 0;
+        else if ((s.away += dt) > 4) { s.fig = sitter(pos); room.group.add(s.fig); }
+      } else if (vis) {
+        s.bed = false; G.scareLog.bed = G.night;
+        SC = { type: 'bed', t: 0, fig: s.fig };
+        A.scare(); A.setTick('none');
+      }
+    }
+  }
+  function sitter(pos) {
+    const g = new THREE.Group(), m = new THREE.MeshBasicMaterial({ color: 0x030304 });
+    const part = (geo, x, y, z) => { const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); g.add(o); return o; };
+    part(new THREE.CylinderGeometry(0.15, 0.26, 0.78, 12), 0, 0.98, 0);
+    part(new THREE.SphereGeometry(0.15, 12, 10), 0.05, 1.52, 0).scale.y = 1.25;
+    part(new THREE.BoxGeometry(0.42, 0.12, 0.32), 0.2, 0.66, 0);
+    part(new THREE.BoxGeometry(0.1, 0.62, 0.3), 0.42, 0.32, 0);
+    g.position.set(pos.x, 0, pos.z);
+    g.rotation.y = Math.atan2(-(P.z - pos.z), P.x - pos.x);
+    return g;
+  }
+  function startPortrait() {
+    const pic = room.objects.frame2.children[1];
+    const hw = 2.5 * G.cur.state.scale;
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(0.42, 0.56), new THREE.MeshBasicMaterial({ map: SB.Tex.scaryFace(), depthTest: false, transparent: true }));
+    m.renderOrder = 30;
+    const from = new THREE.Vector3(hw - 0.06, 1.6, 1.2);
+    m.position.copy(from);
+    scene.add(m);
+    if (pic) pic.visible = false;
+    SC = { type: 'portrait', t: 0, m, from, pic };
+    A.scare();
+  }
+  function runScare(dt) {
+    SC.t += dt;
+    const t = SC.t;
+    if (SC.type === 'portrait') {
+      const fwd = new THREE.Vector3(0, 0, -1).applyQuaternion(camera.quaternion);
+      const to = camera.position.clone().addScaledVector(fwd, 0.3);
+      const k = t < 0.15 ? 1 - Math.pow(1 - t / 0.15, 3) : t < 0.6 ? 1 : 1 - Math.min(1, (t - 0.6) / 0.22);
+      SC.m.position.lerpVectors(SC.from, to, k);
+      SC.m.quaternion.slerpQuaternions(FRAME_Q, camera.quaternion, k);
+      SC.m.scale.setScalar(1 + k * 0.2);
+      if (k > 0.95) { SC.m.position.x += (Math.random() - 0.5) * 0.012; SC.m.position.y += (Math.random() - 0.5) * 0.012; P.roll = (Math.random() - 0.5) * 0.05; }
+      else P.roll = 0;
+      if (t > 0.85) {
+        scene.remove(SC.m); SC.m.geometry.dispose(); SC.m.material.dispose();
+        if (SC.pic) SC.pic.visible = true;
+        P.roll = 0; SC = null;
+      }
+    } else if (SC.type === 'bed' && t > 0.55) {
+      if (SC.fig.parent) SC.fig.parent.remove(SC.fig);
+      A.setTick(G.cur.spec.dream ? G.cur.spec.tick : 'normal');
+      SC = null;
+    }
+  }
+
   // ── 타이틀 ─────────────────────────
-  let photoMax = 3;
+  let photoMax = 3, scareOn = true;
+  document.querySelectorAll('[data-scare]').forEach((b) => b.addEventListener('click', () => {
+    scareOn = b.dataset.scare === '1';
+    document.querySelectorAll('[data-scare]').forEach((x) => x.setAttribute('aria-pressed', x === b ? 'true' : 'false'));
+  }));
   document.querySelectorAll('[data-photos]').forEach((b) => b.addEventListener('click', () => {
     photoMax = Number(b.dataset.photos);
     document.querySelectorAll('[data-photos]').forEach((x) => x.setAttribute('aria-pressed', x === b ? 'true' : 'false'));
   }));
   $('start').addEventListener('click', () => {
     startGame(photoMax);
+    G.scareOn = scareOn;
     requestLock();
   });
   $('lockHint').addEventListener('click', () => requestLock());
